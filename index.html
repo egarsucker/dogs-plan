@@ -72,9 +72,9 @@ const el=id=>document.getElementById(id), money=x=>x==null?'—':x.toLocaleStrin
 const labels=['Услуги','Товары','ФОТ'], fixed=['Аренда','Коммунальные','Бухгалтер','Уборка','Расходники','Зарплата SMM','Продвижение в Яндексе'], key='dogspnl.v1.'+location.pathname
 const promotionIndex=fixed.indexOf('Продвижение в Яндексе')
 const yclientsReports=[
-  ['guide-services','https://yclients.ru/analytics_services/1249482/'],
-  ['guide-sales','https://yclients.ru/storages/sales_analysis/1249482/'],
-  ['guide-salary','https://yclients.ru/salary_period/1249482']
+  ['guide-services','https://yclients.ru/analytics_services/1249482/?master_id=0&category_id=0&detailing=0&page=1&editable_length=100','start_date','end_date'],
+  ['guide-sales','https://yclients.ru/storages/sales_analysis/1249482/?category_id=0&employee_id=0&supplier_id=-1&is_categories=0&page=1&editable_length=50','start_date','end_date'],
+  ['guide-salary','https://yclients.ru/salary_period/1249482','date_from','date_to']
 ]
 let db={},m,d,report,notes
 try{db=JSON.parse(localStorage.getItem(key))||{}}catch{}
@@ -115,12 +115,13 @@ function monthWarning(k,now=new Date()){
   if(remaining===0)return 'Месяц ещё не закончился. Отчёт будет неполным.'
   return ''
 }
-function reportDateRange(k){
+function reportDateRange(k,now=new Date()){
   const [year,month]=k.split('-').map(Number)
   const suffix=String(month).padStart(2,'0')+'.'+String(year).padStart(4,'0')
   const end=new Date(0)
   end.setFullYear(year,month,0)
-  const lastDay=end.getDate()
+  const currentMonth=year===now.getFullYear()&&month===now.getMonth()+1
+  const lastDay=currentMonth?now.getDate():end.getDate()
   return {from:'01.'+suffix,to:String(lastDay).padStart(2,'0')+'.'+suffix}
 }
 function showMonthGuide(k){
@@ -131,10 +132,10 @@ function showMonthGuide(k){
   if(k){
     const {from,to}=reportDateRange(k)
     el('guide-period').textContent='Период выгрузки — '+from+'–'+to+'.'
-    for(const [id,base] of yclientsReports){
+    for(const [id,base,fromParam,toParam] of yclientsReports){
       const url=new URL(base)
-      url.searchParams.set('date_from',from)
-      url.searchParams.set('date_to',to)
+      url.searchParams.set(fromParam,from)
+      url.searchParams.set(toParam,to)
       el(id).href=url.href
     }
   }
