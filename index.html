@@ -6,7 +6,10 @@
 #fields input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 [hidden]{display:none!important}
 #period-step label{border-bottom:0;padding:0;justify-content:flex-start;gap:14px;font-weight:650}
-#period-step input{width:205px;text-align:left}
+#period-step input{width:150px;text-align:center;letter-spacing:.04em}
+#month::placeholder{color:#8b9b93;opacity:1}
+#month[aria-invalid=true]{border-color:#ad3923}
+#month-error{color:#ad3923;font-size:13px;margin:9px 0 0}
 #period-warning{margin:14px 0 0;padding:12px 15px;border-left:4px solid #d69a32;border-radius:8px;background:#fff5da;color:#704b18;font-size:14px}
 #guide .row:last-of-type{margin-bottom:14px}
 #guide p{margin:10px 0}
@@ -21,7 +24,8 @@
 <header><span><i>DP</i> Dogs Plan</span><small>Финансы салона &nbsp; / &nbsp; P&L</small></header>
 <h1>Отчёт за месяц</h1>
 <section id=period-step>
-  <label for=month>Введите дату <input type=month id=month aria-label="Месяц отчёта"></label>
+  <label for=month>Введите дату <input type=text inputmode=numeric id=month placeholder="ММ.ГГГГ" maxlength=7 autocomplete=off aria-label="Месяц отчёта" aria-describedby="month-error"></label>
+  <div id=month-error role=alert hidden>Введите корректный месяц и год в формате ММ.ГГГГ.</div>
   <div id=period-warning role=alert hidden></div>
 </section>
 <section id=guide hidden>
@@ -80,6 +84,29 @@ for(const record of Object.values(db)){
   record.e.splice(5,0,...fixed.slice(5).map(n=>[n,'0']))
   record.expenseVersion=2
 }
+function monthKey(value){
+  const match=/^(0[1-9]|1[0-2])\.(\d{4})$/.exec(value)
+  return match&&match[2]!=='0000'?match[2]+'-'+match[1]:''
+}
+function setMonthError(invalid){
+  el('month').setAttribute('aria-invalid',String(invalid))
+  el('month-error').hidden=!invalid
+}
+function formatMonthInput(field){
+  const caretDigits=field.value.slice(0,field.selectionStart).replace(/\D/g,'').length
+  const digits=field.value.replace(/\D/g,'').slice(0,6)
+  const formatted=digits.length>2?digits.slice(0,2)+'.'+digits.slice(2):digits
+  if(field.value!==formatted){
+    field.value=formatted
+    const caret=Math.min(caretDigits+(caretDigits>2?1:0),formatted.length)
+    field.setSelectionRange(caret,caret)
+  }
+  const k=monthKey(formatted)
+  const month=Number(digits.slice(0,2))
+  const invalid=!k&&(digits.length===6||(digits.length>=2&&(month<1||month>12)))
+  setMonthError(invalid)
+  if(k!==m)selectMonth(k)
+}
 function monthWarning(k,now=new Date()){
   if(!k)return ''
   const [year,month]=k.split('-').map(Number)
@@ -91,7 +118,9 @@ function monthWarning(k,now=new Date()){
 function reportDateRange(k){
   const [year,month]=k.split('-').map(Number)
   const suffix=String(month).padStart(2,'0')+'.'+String(year).padStart(4,'0')
-  const lastDay=new Date(year,month,0).getDate()
+  const end=new Date(0)
+  end.setFullYear(year,month,0)
+  const lastDay=end.getDate()
   return {from:'01.'+suffix,to:String(lastDay).padStart(2,'0')+'.'+suffix}
 }
 function showMonthGuide(k){
@@ -119,7 +148,8 @@ function selectMonth(k){
 }
 function openMonth(k){
   m=k
-  el('month').value=k
+  el('month').value=k.slice(5)+'.'+k.slice(0,4)
+  setMonthError(false)
   showMonthGuide(k)
   d=db[k]||{r:{},e:fixed.map(n=>[n,'0']),expenseVersion:2}
   el('workspace').hidden=false
@@ -145,9 +175,10 @@ function inputs(){
   })
 }
 el('add').onclick=()=>{d.e.push(['','0']);inputs();draw()}
-el('month').onchange=e=>selectMonth(e.target.value)
+el('month').oninput=e=>formatMonthInput(e.target)
+el('month').onblur=e=>setMonthError(!!e.target.value&&!monthKey(e.target.value))
 el('continue').onclick=()=>{
-  const k=el('month').value
+  const k=monthKey(el('month').value)
   if(k){openMonth(k);el('drop').focus()}
 }
 el('clear').onclick=()=>{if(confirm('Удалить данные за '+m+' из этого браузера?')){delete db[m];save();openMonth(m)}}
